@@ -3294,31 +3294,58 @@
 
     /* Beranda Mobile */
     .home-chapter-rail { display: none; }
+    .real-scroll-track { height: 380vh; }
     .real-sticky-stage,
-    .home-sticky-viewport { top: 58px; height: calc(100dvh - 58px); }
-    .stage-overlay { padding: 18px 16px 26px; }
-    .real-hero-top h1 { font-size: 32px; }
-    .real-hero-sub { font-size: 13px; }
-    .rektorat-copy { padding: 14px 16px; }
-    .rektorat-copy h2 { font-size: 24px; }
+    .home-sticky-viewport { top: 58px; height: calc(100dvh - 58px - 58px); }
+    .stage-overlay { padding: 16px 14px 20px; }
+    .real-hero-overlay { justify-content: flex-start; padding-top: 22px; }
+    .real-hero-top h1 { font-size: 29px; line-height: 1.08; }
+    .real-hero-sub { font-size: 12.5px; line-height: 1.55; margin-top: 10px; }
+    .hero-live-stats { gap: 6px; margin: 12px 0 14px; }
+    .hero-stat-pill { font-size: 11px; padding: 5px 9px; }
+    .hero-cta-row { flex-direction: column; width: 100%; }
+    .hero-cta-row .btn { width: 100%; justify-content: center; }
+    .rektorat-copy { padding: 14px 15px; }
+    .rektorat-copy h2 { font-size: 22px; }
+    .rektorat-copy p { font-size: 12.5px; }
     .aerial-live-pin { display: none; }
+    .lidar-head h2 { font-size: 24px; }
+    .lidar-head p { font-size: 12px; }
     .lidar-hotspot .hs-label { display: none; }
     .lidar-hotspot { padding: 3px; }
-    .lidar-detail-dock { grid-template-columns: 1fr 1fr; gap: 7px; }
-    .lidar-dock-card { padding: 9px 10px; }
-    .lidar-dock-card small { display: none; }
-    .bridge-statement h2 { font-size: 28px; }
-    .split-story-section { padding: 16px 14px 54px; }
-    .split-sticky-frame { height: 42dvh; min-height: 280px; border-radius: 18px; }
-    .frame-spec-bar { grid-template-columns: 1fr 1fr; padding: 9px 12px; }
+    .lidar-detail-dock {
+      display: flex;
+      overflow-x: auto;
+      gap: 8px;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .lidar-dock-card { min-width: 215px; flex-shrink: 0; padding: 10px 12px; }
+    .lidar-dock-card small { display: block; font-size: 10.5px; }
+    .editorial-bridge-section { padding: 48px 0 28px; }
+    .bridge-statement h2 { font-size: 25px; }
+    .split-story-section { padding: 12px 14px 48px; }
+    .split-right-col { top: 64px; }
+    .split-sticky-frame { height: 35dvh; min-height: 220px; border-radius: 18px; }
+    .split-left-col { gap: 16px; padding: 14px 0 24px; }
+    .split-step { padding: 18px 18px; border-radius: 16px; }
+    .split-step h3 { font-size: 18px; }
+    .split-step p { font-size: 13px; }
+    .frame-spec-bar { grid-template-columns: 1fr 1fr; padding: 8px 11px; }
     .frame-spec-bar > div:last-child { display: none; }
     .twin-stop-node span { display: none; }
     .twin-stop-node { padding: 3px; }
     .cv-tag { font-size: 8px; padding: 1px 5px; }
-    .hero-scroll-cue { bottom: 12px; font-size: 11px; padding: 6px 12px; }
+    .hero-scroll-cue { bottom: 10px; font-size: 10.5px; padding: 5px 11px; }
+    .home-editorial-section { padding: 48px 0; }
+    .editorial-giant-title { font-size: clamp(36px, 11vw, 56px); }
+    .impact-card { padding: 20px 18px; border-radius: 18px; }
     .eco-bento-grid { grid-template-columns: 1fr; }
+    .home-final-banner { padding: 22px 18px; border-radius: 20px; }
     .final-banner-left { flex-direction: column; align-items: flex-start; gap: 14px; }
-    .final-logo-badge { width: 72px; height: 72px; }
+    .final-logo-badge { width: 68px; height: 68px; }
+    .final-banner-actions { width: 100%; }
+    .final-banner-actions .btn { width: 100%; justify-content: center; }
     .home-ecosystem-section { padding-bottom: 104px; }
   }
 }

@@ -82,6 +82,9 @@ export default function App() {
     if (!campus) return;
     const result = await api((admin && session?.user ? '/admin/data' : '/public/snapshot') + '?campus=' + encodeURIComponent(campus));
     if (activeKey.current === dataKey) {
+      if (result?.campus?.campus_id && result.campus.campus_id !== campus) {
+        setCampus(result.campus.campus_id);
+      }
       setData({ ...result, _context: dataKey });
       setError('');
     }

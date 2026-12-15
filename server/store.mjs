@@ -131,7 +131,7 @@ export function createStore(file, shouldSeed = true) {
    db.exec('PRAGMA foreign_keys = OFF; DELETE FROM eta_predictions; DELETE FROM occupancy_readings; DELETE FROM gps_readings; DELETE FROM trip_stops; DELETE FROM trips; DELETE FROM device_installations; DELETE FROM devices; DELETE FROM sim_vehicle_state; DELETE FROM vehicles; DELETE FROM route_stops; DELETE FROM route_versions; DELETE FROM routes; DELETE FROM stops; DELETE FROM campus_memberships; DELETE FROM sessions; DELETE FROM users; DELETE FROM campuses; DELETE FROM app_settings; PRAGMA foreign_keys = ON;');
   }
   transaction(()=>{
-   const campus_id=uid();insert('campuses',{campus_id,campus_code:'ITS',campus_name:'Institut Teknologi Sepuluh Nopember',timezone:'Asia/Jakarta',is_active:1,created_at:iso()});
+   const campus_id='campus-its-sukolilo';insert('campuses',{campus_id,campus_code:'ITS',campus_name:'Institut Teknologi Sepuluh Nopember',timezone:'Asia/Jakarta',is_active:1,created_at:iso()});
    const hash=passwordHash('ICarDemo2026!');
    for(const [name,email,role,platform] of [['Admin ITS','admin@icar.local','campus_admin',0],['Petugas Armada','operator@icar.local','operator',0],['Analis Operasional','analis@icar.local','analyst',0],['Admin Platform','platform@icar.local','campus_admin',1]]){const user_id=uid();insert('users',{user_id,full_name:name,email,password_hash:hash,is_platform_admin:platform,is_active:1,created_at:iso()});insert('campus_memberships',{campus_id,user_id,role,is_active:1,created_at:iso()});}
    // 6 Halte Resmi i-Car ITS (koordinat ter-snap tepat ke jalan asli OpenStreetMap/OSRM)

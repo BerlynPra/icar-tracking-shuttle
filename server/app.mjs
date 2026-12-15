@@ -114,10 +114,12 @@ export function createAppHandler(dbPath, { serverless = false } = {}) {
       );
     }
     const b = method === 'GET' ? {} : await body(req);
-    const campus =
-      url.searchParams.get('campus') ||
-      b.campus_id ||
-      get('SELECT campus_id FROM campuses WHERE is_active=1 ORDER BY created_at LIMIT 1')?.campus_id;
+    const requestedCampus = url.searchParams.get('campus') || b.campus_id;
+    const matchedCampus = requestedCampus
+      ? get('SELECT campus_id FROM campuses WHERE campus_id=? AND is_active=1', requestedCampus)?.campus_id
+      : null;
+    const defaultCampus = get('SELECT campus_id FROM campuses WHERE is_active=1 ORDER BY created_at LIMIT 1')?.campus_id;
+    const campus = matchedCampus || (p.startsWith('/api/public/') ? defaultCampus : requestedCampus || defaultCampus);
     const admin = roles => authorize(user, campus, roles ?? ['campus_admin']);
 
     if (p === '/api/health') {
