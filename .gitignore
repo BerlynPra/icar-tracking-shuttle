@@ -1,0 +1,7 @@
+node_modules/
+dist/
+data/*.sqlite*
+.env
+.npm-cache/
+qa/*.png
+qa/*.log
