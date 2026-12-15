@@ -34,13 +34,13 @@ const TEAM_MEMBERS = [
 
 // Titik deteksi AI Computer Vision yang tepat di atas kursi & penumpang nyata di cabin-ai-vision.jpg
 const CABIN_AI_BOXES = [
-  { id: 's1', label: 'KURSI 1A · KOSONG', type: 'free', left: 9, top: 62, width: 22, height: 34 },
-  { id: 's2', label: 'KURSI 1B · KOSONG', type: 'free', left: 30, top: 61, width: 21, height: 35 },
-  { id: 's3', label: 'KURSI 1C · KOSONG', type: 'free', left: 60, top: 56, width: 18, height: 34 },
-  { id: 'p1', label: 'TERISI · 98%', type: 'occ', left: 26, top: 38, width: 17, height: 29 },
-  { id: 'p2', label: 'TERISI · 99%', type: 'occ', left: 50, top: 33, width: 17, height: 33 },
-  { id: 'p3', label: 'TERISI · 99%', type: 'occ', left: 74, top: 38, width: 24, height: 48 },
-  { id: 'p4', label: 'TERISI · 96%', type: 'occ', left: 11, top: 32, width: 16, height: 24 }
+  { id: 's1', label: '1A · KOSONG', type: 'free', left: 8, top: 63, width: 21, height: 33 },
+  { id: 's2', label: '1B · KOSONG', type: 'free', left: 32, top: 65, width: 20, height: 32 },
+  { id: 's3', label: '1C · KOSONG', type: 'free', left: 60, top: 58, width: 18, height: 32 },
+  { id: 'p1', label: 'TERISI · 98%', type: 'occ', left: 26, top: 38, width: 17, height: 26 },
+  { id: 'p2', label: 'TERISI · 99%', type: 'occ', left: 50, top: 33, width: 17, height: 29 },
+  { id: 'p3', label: 'TERISI · 99%', type: 'occ', left: 74, top: 39, width: 23, height: 46 },
+  { id: 'p4', label: 'TERISI · 96%', type: 'occ', left: 10, top: 32, width: 15, height: 23 }
 ];
 
 // Hotspot presisi pada foto LiDAR X-Ray i-Car
@@ -51,7 +51,7 @@ const LIDAR_HOTSPOTS = [
     title: 'LiDAR 360° & Antena GPS RTK',
     desc: 'Mengirim koordinat presisi tiap 3 detik untuk menghitung posisi jalan & ETA halte (galat rata-rata < 1,5 mnt).',
     x: 42,
-    y: 20,
+    y: 26,
     revealAt: 0.22
   },
   {
