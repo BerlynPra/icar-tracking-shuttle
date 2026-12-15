@@ -482,6 +482,19 @@ export default function Home({ data }) {
               <p>Gulir untuk menyapu pemindaian X-Ray atau klik nomor komponen pada kendaraan.</p>
             </div>
 
+            <div className="lidar-mobile-tabs" aria-label="Pilih komponen LiDAR">
+              {LIDAR_HOTSPOTS.map(spot => (
+                <button
+                  type="button"
+                  key={spot.id}
+                  className={activeHotspot === spot.id ? 'active' : ''}
+                  onClick={() => setActiveHotspot(spot.id)}
+                >
+                  <span>{spot.num}</span>
+                </button>
+              ))}
+            </div>
+
             <div className="lidar-detail-dock">
               {LIDAR_HOTSPOTS.map(spot => (
                 <button

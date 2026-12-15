@@ -1187,23 +1187,84 @@ export function CampusMap({
   }, [onClearSelection]);
 
   const dragRef = useRef(null);
+  const pointersRef = useRef(new Map());
+  const pinchRef = useRef(null);
+
   const handlePointerDown = e => {
     if (!stageRef.current) return;
-    const isOrbit = e.button === 2 || e.shiftKey;
-    dragRef.current = {
-      x: e.clientX, y: e.clientY, moved: false, isOrbit,
-      startTx: camStateRef.current.tTx, startTz: camStateRef.current.tTz,
-      startPitch: camStateRef.current.tPitch, startAzim: camStateRef.current.tAzim
-    };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+
+    if (pointersRef.current.size === 2) {
+      const [p1, p2] = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      const midX = (p1.x + p2.x) / 2;
+      const midY = (p1.y + p2.y) / 2;
+      dragRef.current = null;
+      pinchRef.current = {
+        startDist: Math.max(12, dist),
+        startZoomDist: camStateRef.current.tDist,
+        lastMidX: midX,
+        lastMidY: midY,
+        active: true
+      };
+      return;
+    }
+
+    if (pointersRef.current.size === 1) {
+      pinchRef.current = null;
+      const isOrbit = e.button === 2 || e.shiftKey;
+      dragRef.current = {
+        x: e.clientX, y: e.clientY, moved: false, isOrbit,
+        wasPinch: false,
+        startTx: camStateRef.current.tTx, startTz: camStateRef.current.tTz,
+        startPitch: camStateRef.current.tPitch, startAzim: camStateRef.current.tAzim
+      };
+    }
   };
 
   const handlePointerMove = e => {
+    if (pointersRef.current.has(e.pointerId)) {
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    const cs = camStateRef.current;
+
+    // Gestur 2 Jari (Pinch-to-Zoom + Geser Tengah ala Google Maps Mobile)
+    if (pointersRef.current.size === 2 && pinchRef.current) {
+      const [p1, p2] = Array.from(pointersRef.current.values());
+      const curDist = Math.max(12, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+      const midX = (p1.x + p2.x) / 2;
+      const midY = (p1.y + p2.y) / 2;
+      const pinch = pinchRef.current;
+
+      const scale = pinch.startDist / curDist;
+      cs.tDist = clamp(pinch.startZoomDist * scale, 4.3, 25.0);
+      if (!cs.manualTilt) {
+        const ang = computeAutoAngles(cs.tDist, cameraModeRef.current);
+        cs.tPitch = ang.pitch;
+        cs.tAzim = ang.azim;
+      }
+
+      const mdx = midX - pinch.lastMidX;
+      const mdy = midY - pinch.lastMidY;
+      pinch.lastMidX = midX;
+      pinch.lastMidY = midY;
+      if (Math.hypot(mdx, mdy) > 0.5) {
+        cs.followingId = null;
+        const panScale = cs.dist * 0.00145;
+        const azRad = (cs.azim * Math.PI) / 180;
+        const cosA = Math.cos(azRad), sinA = Math.sin(azRad);
+        cs.tTx = clamp(cs.tTx - (mdx * cosA + mdy * sinA) * panScale, -8.5, 8.5);
+        cs.tTz = clamp(cs.tTz + (mdx * sinA - mdy * cosA) * panScale, -8.5, 8.5);
+      }
+      return;
+    }
+
     const d = dragRef.current;
-    if (!d) return;
+    if (!d || pointersRef.current.size !== 1) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (Math.hypot(dx, dy) > 4) d.moved = true;
-    const cs = camStateRef.current;
 
     if (d.isOrbit) {
       cs.manualTilt = true;
@@ -1220,9 +1281,33 @@ export function CampusMap({
   };
 
   const handlePointerUp = e => {
+    pointersRef.current.delete(e.pointerId);
+    try {
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {}
+
+    // Jika baru selesai pinch 2 jari lalu tersisa 1 jari, reset anchor drag agar peta tidak melompat
+    if (pinchRef.current && pointersRef.current.size === 1) {
+      const rem = Array.from(pointersRef.current.values())[0];
+      pinchRef.current = null;
+      dragRef.current = {
+        x: rem.x, y: rem.y, moved: true, isOrbit: false, wasPinch: true,
+        startTx: camStateRef.current.tTx, startTz: camStateRef.current.tTz,
+        startPitch: camStateRef.current.tPitch, startAzim: camStateRef.current.tAzim
+      };
+      return;
+    }
+    if (pinchRef.current && pointersRef.current.size === 0) {
+      pinchRef.current = null;
+      dragRef.current = null;
+      return;
+    }
+
     const d = dragRef.current;
     dragRef.current = null;
-    if (!d || d.moved || d.isOrbit) return;
+    if (!d || d.moved || d.isOrbit || d.wasPinch) return;
     const tr = threeRef.current, host = stageRef.current;
     if (!tr.camera || !host) return;
     const rect = host.getBoundingClientRect();
