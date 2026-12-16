@@ -90,13 +90,23 @@ export default function App() {
     }
   }, [campus, admin, session?.user?.user_id, dataKey]);
 
+  const handleLoadError = useCallback(e => {
+    if (e?.status === 401) {
+      setSession({ user: null, campuses: [] });
+      setData(null);
+      setError('');
+      return;
+    }
+    setError(e?.message || 'Permintaan belum berhasil diproses.');
+  }, []);
+
   useEffect(() => {
     let alive = true;
-    const update = () => load().catch(e => { if (alive) setError(e.message); });
+    const update = () => load().catch(e => { if (alive) handleLoadError(e); });
     update();
     const id = setInterval(() => { if (document.visibilityState === 'visible') update(); }, 1500);
     return () => { alive = false; clearInterval(id); };
-  }, [load]);
+  }, [load, handleLoadError]);
 
   useEffect(() => { if (campus) localStorage.setItem('icar-campus', campus); }, [campus]);
   useEffect(() => {
@@ -164,12 +174,24 @@ export default function App() {
         <div className="connection-error" role="alert">
           <AlertTriangle size={16} />
           <span>{error}</span>
-          <button onClick={() => { refreshSession(); load().catch(() => {}); }}>Coba lagi</button>
+          <button onClick={() => { refreshSession().catch(() => {}); load().catch(handleLoadError); }}>Coba lagi</button>
         </div>
       )}
 
       {admin && !session?.user ? (
-        <Login onLogin={async () => { await refreshSession(); notify('Berhasil masuk ke dashboard pengelola.'); }} />
+        <Login
+          onLogin={async auth => {
+            if (auth?.user) {
+              setSession({ user: auth.user, campuses: auth.campuses || [] });
+              if (auth.campuses?.length && !auth.campuses.some(c => c.campus_id === campus)) {
+                setCampus(auth.campuses[0].campus_id);
+              }
+              setError('');
+            }
+            await refreshSession().catch(() => {});
+            notify('Berhasil masuk ke dashboard pengelola.');
+          }}
+        />
       ) : !data || data._context !== dataKey ? (
         <Loading />
       ) : admin ? (
@@ -224,8 +246,8 @@ function Login({ onLogin }) {
     setBusy(true);
     setError('');
     try {
-      await api('/auth/login', 'POST', { email, password });
-      await onLogin();
+      const auth = await api('/auth/login', 'POST', { email, password });
+      await onLogin(auth);
     } catch (err) {
       setError(err.message);
     } finally {

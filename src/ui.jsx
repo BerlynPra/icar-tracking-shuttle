@@ -26,7 +26,11 @@ export async function api(path, method = 'GET', body) {
   } catch {
     throw new Error('Server belum dapat dihubungi. Pastikan layanan iCar Track sedang aktif.');
   }
-  if (!r.ok) throw new Error(data.error || 'Permintaan belum berhasil diproses.');
+  if (!r.ok) {
+    const err = new Error(data.error || 'Permintaan belum berhasil diproses.');
+    err.status = r.status;
+    throw err;
+  }
   return data;
 }
 

@@ -103,3 +103,34 @@ test('Kampus baru dapat dikelola platform dan ditolak untuk admin kampus lain',a
   const started=await request('/admin/trips','POST',{vehicle_id:v.data.id,route_id:r.data.id,data_mode:'simulation'},'platform');assert.equal(started.status,201,JSON.stringify(started.data));
  }finally{campus=original;}
 });
+
+test('Sesi HMAC serverless tetap valid lintas kontainer DB untuk seluruh akun pengelola',async()=>{
+ const {createAppHandler}=await import('../server/app.mjs');
+ const {Readable,Writable}=await import('node:stream');
+ const dbA=path.join(dir,'sls-a.sqlite'),dbB=path.join(dir,'sls-b.sqlite');
+ const appA=createAppHandler(dbA,{serverless:true}),appB=createAppHandler(dbB,{serverless:true});
+ const callApp=(app,method,urlPath,bodyObj,cookie='')=>new Promise((resolve,reject)=>{
+  const req=Readable.from(bodyObj?[JSON.stringify(bodyObj)]:[]);
+  req.method=method;req.url=urlPath;req.headers={host:'icar-tracking-shuttle.vercel.app','x-forwarded-proto':'https',cookie};
+  let status=200,headers={},chunks=[];
+  const res=new Writable({write(c,_,cb){chunks.push(c);cb();}});
+  res.writeHead=(s,h)=>{status=s;Object.assign(headers,h||{});};
+  res.setHeader=(k,v)=>{headers[k.toLowerCase()]=v;};
+  res.end=(d)=>{if(d)chunks.push(Buffer.isBuffer(d)?d:Buffer.from(d));resolve({status,headers,data:JSON.parse(Buffer.concat(chunks).toString('utf8'))});};
+  app.handleApiRequest(req,res,new URL('https://icar-tracking-shuttle.vercel.app'+urlPath)).catch(reject);
+ });
+ try{
+  for(const role of ['admin','operator','analis','platform']){
+   const loginRes=await callApp(appA,'POST','/api/auth/login',{email:role+'@icar.local',password:'ICarDemo2026!'});
+   assert.equal(loginRes.status,200);assert.equal(loginRes.data.user.email,role+'@icar.local');
+   const cookieHeader=String(loginRes.headers['set-cookie']).split(';')[0];
+   const meB=await callApp(appB,'GET','/api/auth/me',null,cookieHeader);
+   assert.equal(meB.status,200);assert.equal(meB.data.user.email,role+'@icar.local');
+   const adminB=await callApp(appB,'GET','/api/admin/data?campus=campus-its-sukolilo',null,cookieHeader);
+   assert.equal(adminB.status,200);assert.ok(adminB.data.role);
+  }
+ }finally{
+  appA.close();appB.close();
+  for(const p of [dbA,dbB])for(const s of ['','-wal','-shm'])rmSync(p+s,{force:true});
+ }
+});

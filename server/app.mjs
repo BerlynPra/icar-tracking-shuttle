@@ -1,5 +1,32 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createStore, uid, iso, digest, passwordHash, passwordMatches, AppError, must, text, integer } from './store.mjs';
 import { createService } from './service.mjs';
+
+const SESSION_SECRET = process.env.ICAR_SESSION_SECRET || 'icar-its-kbt-serverless-session-secret-2026';
+
+function signSessionToken(payload) {
+  const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
+
+function verifySessionToken(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [body, sig] = parts;
+  const expected = createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!payload?.email || !Number.isFinite(payload.exp) || payload.exp <= Date.now()) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
 
 export function createAppHandler(dbPath, { serverless = false } = {}) {
   const s = createStore(dbPath);
@@ -44,13 +71,32 @@ export function createAppHandler(dbPath, { serverless = false } = {}) {
       .find(x => x.startsWith('icar_session='))
       ?.slice(13);
     if (!token) return null;
-    return (
+    const dbUser =
       get(
         'SELECT u.user_id,u.full_name,u.email,u.is_platform_admin FROM sessions ss JOIN users u USING(user_id) WHERE ss.token_hash=? AND ss.expires_at>? AND u.is_active=1',
         digest(token),
         iso()
+      ) ?? null;
+    if (dbUser) return dbUser;
+    if (!serverless) return null;
+    const payload = verifySessionToken(token);
+    if (!payload) return null;
+    return (
+      get(
+        'SELECT user_id,full_name,email,is_platform_admin FROM users WHERE email=? AND is_active=1',
+        String(payload.email).toLowerCase()
       ) ?? null
     );
+  }
+
+  function userCampuses(u) {
+    if (!u) return [];
+    return u.is_platform_admin
+      ? all('SELECT campus_id,campus_name,campus_code,is_active FROM campuses')
+      : all(
+          'SELECT c.campus_id,c.campus_name,c.campus_code,m.role FROM campuses c JOIN campus_memberships m USING(campus_id) WHERE m.user_id=? AND m.is_active=1 AND c.is_active=1',
+          u.user_id
+        );
   }
 
   function authorize(user, campus, roles = ['campus_admin', 'operator', 'analyst']) {
@@ -105,10 +151,10 @@ export function createAppHandler(dbPath, { serverless = false } = {}) {
     const method = req.method;
     const user = actor(req);
     if (method !== 'GET' && req.headers.origin) {
-      const allowedHttp = `http://${req.headers.host}`;
-      const allowedHttps = `https://${req.headers.host}`;
+      const hosts = [req.headers.host, req.headers['x-forwarded-host']].filter(Boolean);
+      const allowed = hosts.flatMap(h => [`http://${h}`, `https://${h}`]);
       must(
-        req.headers.origin === allowedHttp || req.headers.origin === allowedHttps,
+        allowed.includes(req.headers.origin),
         'Asal permintaan tidak diizinkan.',
         403
       );
@@ -133,15 +179,7 @@ export function createAppHandler(dbPath, { serverless = false } = {}) {
       return send(res, 200, service.snapshot(campus));
     }
     if (p === '/api/auth/me' && method === 'GET') {
-      const campuses = user
-        ? user.is_platform_admin
-          ? all('SELECT campus_id,campus_name,campus_code,is_active FROM campuses')
-          : all(
-              'SELECT c.campus_id,c.campus_name,c.campus_code,m.role FROM campuses c JOIN campus_memberships m USING(campus_id) WHERE m.user_id=? AND m.is_active=1 AND c.is_active=1',
-              user.user_id
-            )
-        : [];
-      return send(res, 200, { user, campuses });
+      return send(res, 200, { user, campuses: userCampuses(user) });
     }
     if (p === '/api/auth/login' && method === 'POST') {
       const ip = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown';
@@ -156,10 +194,22 @@ export function createAppHandler(dbPath, { serverless = false } = {}) {
         throw new AppError('Email atau kata sandi belum sesuai.', 401);
       }
       attempts.delete(ip);
-      const token = uid() + uid();
+      const token = serverless
+        ? signSessionToken({ email: u.email, exp: now + 86400000, jti: uid() })
+        : uid() + uid();
       insert('sessions', { token_hash: digest(token), user_id: u.user_id, expires_at: iso(now + 86400000) });
-      res.setHeader('Set-Cookie', `icar_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400`);
-      return send(res, 200, { ok: true });
+      const isHttps = serverless || req.headers['x-forwarded-proto'] === 'https';
+      res.setHeader(
+        'Set-Cookie',
+        `icar_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400${isHttps ? '; Secure' : ''}`
+      );
+      const safeUser = {
+        user_id: u.user_id,
+        full_name: u.full_name,
+        email: u.email,
+        is_platform_admin: u.is_platform_admin
+      };
+      return send(res, 200, { ok: true, user: safeUser, campuses: userCampuses(safeUser) });
     }
     if (p === '/api/auth/logout' && method === 'POST') {
       const token = req.headers.cookie
@@ -168,7 +218,11 @@ export function createAppHandler(dbPath, { serverless = false } = {}) {
         .find(x => x.startsWith('icar_session='))
         ?.slice(13);
       if (token) run('DELETE FROM sessions WHERE token_hash=?', digest(token));
-      res.setHeader('Set-Cookie', 'icar_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
+      const isHttps = serverless || req.headers['x-forwarded-proto'] === 'https';
+      res.setHeader(
+        'Set-Cookie',
+        `icar_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${isHttps ? '; Secure' : ''}`
+      );
       return send(res, 200, { ok: true });
     }
     if (p === '/api/telemetry' && method === 'POST') {
@@ -562,5 +616,5 @@ export function createAppHandler(dbPath, { serverless = false } = {}) {
     }
   }
 
-  return { store: s, service, send, handleApiRequest };
+  return { store: s, service, send, handleApiRequest, close: () => s.close() };
 }
